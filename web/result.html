@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Payment Result</title>
+  <style>
+    body { font-family: sans-serif; max-width: 480px; margin: 60px auto; padding: 0 16px; text-align: center; }
+    .icon { font-size: 64px; }
+    h2 { margin: 16px 0 8px; }
+    p { color: #555; }
+    a { color: #635bff; }
+  </style>
+</head>
+<body>
+  <div id="content"></div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const content = document.getElementById('content');
+
+    // Detect cancel page
+    const isCanceled = window.location.pathname === '/cancel';
+
+    // VNPay result
+    const vnpCode = params.get('vnp_ResponseCode');
+    // Stripe result
+    const sessionId = params.get('session_id');
+
+    let success = false;
+    let message = '';
+
+    if (isCanceled) {
+      message = 'Payment was canceled.';
+    } else if (vnpCode !== null) {
+      success = vnpCode === '00';
+      message = success ? 'Payment successful!' : `Payment failed (code: ${vnpCode})`;
+    } else if (sessionId) {
+      success = true;
+      message = 'Payment successful!';
+    } else {
+      message = 'Unknown result.';
+    }
+
+    // Build DOM nodes rather than using innerHTML to avoid XSS via query params.
+    const icon = document.createElement('div');
+    icon.className = 'icon';
+    icon.textContent = success ? '✅' : '❌';
+
+    const heading = document.createElement('h2');
+    heading.textContent = success ? 'Thank you!' : 'Payment failed';
+
+    const msg = document.createElement('p');
+    msg.textContent = message;
+
+    const backLink = document.createElement('p');
+    const anchor = document.createElement('a');
+    anchor.href = '/';
+    anchor.textContent = '← Back to checkout';
+    backLink.appendChild(anchor);
+
+    content.appendChild(icon);
+    content.appendChild(heading);
+    content.appendChild(msg);
+
+    if (sessionId) {
+      const sessionNote = document.createElement('p');
+      sessionNote.style.cssText = 'font-size:12px;color:#999';
+      sessionNote.textContent = `Session: ${sessionId}`;
+      content.appendChild(sessionNote);
+    }
+
+    content.appendChild(backLink);
+  </script>
+</body>
+</html>

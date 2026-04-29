@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Checkout</title>
+  <style>
+    body { font-family: sans-serif; max-width: 480px; margin: 60px auto; padding: 0 16px; }
+    label { display: block; margin-top: 12px; font-size: 14px; }
+    input, select { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; }
+    button { margin-top: 20px; width: 100%; padding: 12px; background: #635bff; color: #fff; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; }
+    button:disabled { opacity: 0.6; }
+    #error { color: red; margin-top: 12px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h2>Checkout</h2>
+  <form id="form">
+    <label>Description
+      <input name="description" value="Halong Bay Tour 3D2N" required>
+    </label>
+    <label>Amount
+      <input name="amount" type="number" value="20" min="1" required>
+    </label>
+    <label>Currency
+      <select name="currency">
+        <option value="usd">USD</option>
+        <option value="vnd">VND</option>
+      </select>
+    </label>
+    <label>Payment method
+      <select name="provider">
+        <option value="stripe">Credit card (Stripe)</option>
+        <option value="vnpay">VNPay</option>
+      </select>
+    </label>
+    <button type="submit" id="btn">Pay now</button>
+    <div id="error"></div>
+  </form>
+
+  <script>
+    const form = document.getElementById('form');
+    const btn = document.getElementById('btn');
+    const errorEl = document.getElementById('error');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      errorEl.textContent = '';
+
+      const data = Object.fromEntries(new FormData(form));
+      // Convert amount: USD in cents, VND as-is
+      const amount = data.currency === 'usd'
+        ? Math.round(parseFloat(data.amount) * 100)
+        : parseInt(data.amount, 10);
+
+      console.log(data, 'data...')
+
+      try {
+        const res = await fetch('/api/checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...data, amount }),
+        });
+        if (!res.ok) {
+          throw new Error(await res.text());
+        }
+        const { url } = await res.json();
+        window.location.href = url;
+      } catch (err) {
+        errorEl.textContent = err.message;
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
