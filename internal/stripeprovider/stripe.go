@@ -66,22 +66,34 @@ func (p *Provider) VerifyWebhook(payload []byte, headers http.Header) (*domain.W
 		RawData:   ev.Data.Raw,
 	}
 
-	var sess stripe.CheckoutSession
-	if err := json.Unmarshal(ev.Data.Raw, &sess); err != nil {
-		return nil, err
-	}
-
-	we.SessionID = sess.ID
-	if sess.PaymentIntent != nil {
-		we.PaymentID = sess.PaymentIntent.ID
-	}
-
 	switch ev.Type {
 	case "checkout.session.completed":
+		var sess stripe.CheckoutSession
+		if err := json.Unmarshal(ev.Data.Raw, &sess); err != nil {
+			return nil, err
+		}
+		we.SessionID = sess.ID
+		if sess.PaymentIntent != nil {
+			we.PaymentID = sess.PaymentIntent.ID
+		}
 		we.Status = domain.StatusSucceeded
+
 	case "payment_intent.payment_failed":
+		var pi stripe.PaymentIntent
+		if err := json.Unmarshal(ev.Data.Raw, &pi); err != nil {
+			return nil, err
+		}
+		we.PaymentID = pi.ID
 		we.Status = domain.StatusFailed
+
 	case "charge.refunded":
+		var ch stripe.Charge
+		if err := json.Unmarshal(ev.Data.Raw, &ch); err != nil {
+			return nil, err
+		}
+		if ch.PaymentIntent != nil {
+			we.PaymentID = ch.PaymentIntent.ID
+		}
 		we.Status = domain.StatusRefunded
 	}
 	return we, nil

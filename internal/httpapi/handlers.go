@@ -2,13 +2,11 @@ package httpapi
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"payment-lab/internal/domain"
 	"payment-lab/internal/store"
-	"payment-lab/utils"
 	"time"
 
 	"github.com/google/uuid"
@@ -126,17 +124,27 @@ func (h *Handler) StripeWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if ev.SessionID != "" {
-		p, _ := h.store.GetPaymentByPaymentIndentId(r.Context(), "stripe", ev.PaymentID)
-
-		fmt.Println("[DBUG]-p2")
-		utils.DebugJson(p)
-
-		if err == nil {
-			h.store.UpdatePaymentStatus(r.Context(), p.ID, ev.Status, ev.PaymentID)
-			if ev.Status == domain.StatusSucceeded {
-				h.store.MarkOrderPaid(r.Context(), p.OrderID)
-			}
+	if ev.PaymentID != "" {
+		p, err := h.store.GetPaymentByPaymentIndentId(r.Context(), "stripe", ev.PaymentID)
+		if err != nil {
+			slog.Error("lookup payment by payment intent", "payment_id", ev.PaymentID, "err", err)
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		h.store.UpdatePaymentStatus(r.Context(), p.ID, ev.Status, ev.PaymentID)
+		if ev.Status == domain.StatusSucceeded {
+			h.store.MarkOrderPaid(r.Context(), p.OrderID)
+		}
+	} else if ev.SessionID != "" {
+		p, err := h.store.GetPaymentBySessionID(r.Context(), "stripe", ev.SessionID)
+		if err != nil {
+			slog.Error("lookup payment by session", "session_id", ev.SessionID, "err", err)
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		h.store.UpdatePaymentStatus(r.Context(), p.ID, ev.Status, ev.PaymentID)
+		if ev.Status == domain.StatusSucceeded {
+			h.store.MarkOrderPaid(r.Context(), p.OrderID)
 		}
 	}
 	w.WriteHeader(http.StatusOK)
