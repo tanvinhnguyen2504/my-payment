@@ -31,7 +31,7 @@ func (p *Provider) CreatePayment(ctx context.Context, req domain.CreatePaymentRe
 		LineItems: []*stripe.CheckoutSessionLineItemParams{{
 			PriceData: &stripe.CheckoutSessionLineItemPriceDataParams{
 				Currency:   stripe.String(req.Currency),
-				UnitAmount: stripe.Int64(req.Amount),
+				UnitAmount: stripe.Int64(int64(req.Amount)),
 				ProductData: &stripe.CheckoutSessionLineItemPriceDataProductDataParams{
 					Name: stripe.String(req.Description),
 				},
@@ -66,25 +66,23 @@ func (p *Provider) VerifyWebhook(payload []byte, headers http.Header) (*domain.W
 		RawData:   ev.Data.Raw,
 	}
 
-	fmt.Println(ev.Type, "ev.Type...")
+	var sess stripe.CheckoutSession
+	if err := json.Unmarshal(ev.Data.Raw, &sess); err != nil {
+		return nil, err
+	}
+
+	we.SessionID = sess.ID
+	if sess.PaymentIntent != nil {
+		we.PaymentID = sess.PaymentIntent.ID
+	}
 
 	switch ev.Type {
 	case "checkout.session.completed":
-		var sess stripe.CheckoutSession
-		if err := json.Unmarshal(ev.Data.Raw, &sess); err != nil {
-			return nil, err
-		}
-		we.SessionID = sess.ID
-		if sess.PaymentIntent != nil {
-			we.PaymentID = sess.PaymentIntent.ID
-		}
 		we.Status = domain.StatusSucceeded
-
-		fmt.Println(we.SessionID, we.PaymentID, we.Status, "SessionID, PaymentID, Status")
 	case "payment_intent.payment_failed":
 		we.Status = domain.StatusFailed
-	case "charge.refund":
-		fmt.Println("Refund callback...")
+	case "charge.refunded":
+		we.Status = domain.StatusRefunded
 	}
 	return we, nil
 }
@@ -96,11 +94,8 @@ func (p *Provider) Refund(ctx context.Context, providerPaymentID string, amount 
 	if amount != nil {
 		params.Amount = amount
 	}
-	// fmt.Println("[DEBUG]-params...")
-	// utils.DebugJson(params)
 	_, err := refund.New(params)
 	return err
-	// return nil
 }
 
 func (p *Provider) QueryStatus(ctx context.Context, providerPaymentID string) (domain.PaymentStatus, error) {

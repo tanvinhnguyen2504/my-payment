@@ -41,11 +41,11 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 
 func (h *Handler) CreateCheckout(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Provider    string `json:"provider"`
-		Amount      int64  `json:"amount"`
-		Currency    string `json:"currency"`
-		Description string `json:"description"`
-		Email       string `json:"email"`
+		Provider    string  `json:"provider"`
+		Amount      float64 `json:"amount"`
+		Currency    string  `json:"currency"`
+		Description string  `json:"description"`
+		Email       string  `json:"email"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
@@ -62,7 +62,7 @@ func (h *Handler) CreateCheckout(w http.ResponseWriter, r *http.Request) {
 	order := &domain.Order{
 		ID:            orderID,
 		Description:   body.Description,
-		Amount:        body.Amount,
+		Amount:        float64(body.Amount),
 		Currency:      body.Currency,
 		CustomerEmail: body.Email,
 		CreatedAt:     time.Now(),
@@ -92,7 +92,7 @@ func (h *Handler) CreateCheckout(w http.ResponseWriter, r *http.Request) {
 		OrderID:           orderID,
 		Provider:          provider.Name(),
 		ProviderSessionID: resp.ProviderSessionID,
-		Amount:            body.Amount,
+		Amount:            float64(body.Amount),
 		Currency:          body.Currency,
 		Status:            domain.StatusPending,
 		CreatedAt:         time.Now(),
@@ -107,7 +107,6 @@ func (h *Handler) CreateCheckout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) StripeWebhook(w http.ResponseWriter, r *http.Request) {
-	fmt.Println("StripeWebhook..")
 	payload, err := io.ReadAll(r.Body)
 	if err != nil {
 		http.Error(w, "read body", http.StatusBadRequest)
@@ -128,8 +127,11 @@ func (h *Handler) StripeWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if ev.SessionID != "" {
-		p, err := h.store.GetPaymentBySessionID(r.Context(), "stripe", ev.SessionID)
+		p, _ := h.store.GetPaymentByPaymentIndentId(r.Context(), "stripe", ev.PaymentID)
+
+		fmt.Println("[DBUG]-p2")
 		utils.DebugJson(p)
+
 		if err == nil {
 			h.store.UpdatePaymentStatus(r.Context(), p.ID, ev.Status, ev.PaymentID)
 			if ev.Status == domain.StatusSucceeded {

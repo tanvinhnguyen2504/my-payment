@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 	"os"
@@ -10,7 +9,6 @@ import (
 	"payment-lab/internal/store"
 	"payment-lab/internal/stripeprovider"
 	"payment-lab/internal/vnpayprovider"
-	"time"
 
 	"github.com/joho/godotenv"
 	"gorm.io/driver/postgres"
@@ -40,22 +38,9 @@ func main() {
 	mux := http.NewServeMux()
 	h.RegisterRoutes(mux)
 
-	// Reconciliation goroutine
-	go func() {
-		ticker := time.NewTicker(5 * time.Minute)
-		for range ticker.C {
-			reconcile(context.Background(), st, stripeP, vnpayP)
-		}
-	}()
-
 	slog.Info("server starting", "addr", cfg.ServerAddr)
 	if err := http.ListenAndServe(cfg.ServerAddr, mux); err != nil {
 		slog.Error("server", "err", err)
 		os.Exit(1)
 	}
-}
-
-func reconcile(ctx context.Context, st *store.Store, providers ...interface{ Name() string }) {
-	// placeholder — Phase 8 implementation
-	slog.Info("reconciliation tick")
 }

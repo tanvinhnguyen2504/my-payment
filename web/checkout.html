@@ -50,10 +50,8 @@
       const data = Object.fromEntries(new FormData(form));
       // Convert amount: USD in cents, VND as-is
       const amount = data.currency === 'usd'
-        ? Math.round(parseFloat(data.amount) * 100)
-        : parseInt(data.amount, 10);
-
-      console.log(data, 'data...')
+        ? parseFloat(parseFloat(data.amount).toFixed(2) * 100)
+        : Math.round(parseFloat(data.amount));
 
       try {
         const res = await fetch('/api/checkout', {

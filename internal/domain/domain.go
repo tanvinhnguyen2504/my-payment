@@ -19,8 +19,8 @@ const (
 type Order struct {
 	ID            string
 	Description   string
-	Amount        int64  // minor unit (cents / VND)
-	Currency      string // "usd" | "vnd"
+	Amount        float64 // minor unit (cents / VND)
+	Currency      string  // "usd" | "vnd"
 	CustomerEmail string
 	CreatedAt     time.Time
 	PaidAt        *time.Time
@@ -32,7 +32,7 @@ type Payment struct {
 	Provider          string // "stripe" | "vnpay"
 	ProviderSessionID string
 	ProviderPaymentID string
-	Amount            int64
+	Amount            float64
 	Currency          string
 	Status            PaymentStatus
 	CreatedAt         time.Time
@@ -41,7 +41,7 @@ type Payment struct {
 
 type CreatePaymentRequest struct {
 	OrderID     string
-	Amount      int64
+	Amount      float64
 	Currency    string
 	Description string
 	ReturnURL   string

@@ -12,7 +12,7 @@ import (
 type orderModel struct {
 	ID            string `gorm:"type:uuid;primary_key;default:uuid_generate_v4()"`
 	Description   string
-	Amount        int64
+	Amount        float64
 	Currency      string
 	CustomerEmail string
 	CreatedAt     time.Time
@@ -27,7 +27,7 @@ type paymentModel struct {
 	Provider          string
 	ProviderSessionID string
 	ProviderPaymentID string
-	Amount            int64
+	Amount            float64
 	Currency          string
 	Status            domain.PaymentStatus
 	CreatedAt         time.Time
@@ -132,25 +132,45 @@ func (s *Store) GetPaymentBySessionID(ctx context.Context, provider, sessionID s
 	}, nil
 }
 
-func (s *Store) PendingOlderThan(ctx context.Context, d time.Duration) ([]*domain.Payment, error) {
-	var models []paymentModel
+func (s *Store) GetPaymentByPaymentIndentId(ctx context.Context, provider string, paymentIndentId string) (*domain.Payment, error) {
+	var m paymentModel
 	err := s.db.WithContext(ctx).
-		Where("status = ? AND created_at < NOW() - ?::interval", domain.StatusPending, d.String()).
-		Find(&models).Error
+		Where("provider = ? AND provider_payment_id = ?", provider, paymentIndentId).
+		First(&m).Error
 	if err != nil {
 		return nil, err
 	}
-	payments := make([]*domain.Payment, len(models))
-	for i, m := range models {
-		payments[i] = &domain.Payment{
-			ID:                m.ID,
-			OrderID:           m.OrderID,
-			Provider:          m.Provider,
-			ProviderPaymentID: m.ProviderPaymentID,
-			Amount:            m.Amount,
-			Currency:          m.Currency,
-			Status:            m.Status,
-		}
-	}
-	return payments, nil
+	return &domain.Payment{
+		ID:                m.ID,
+		OrderID:           m.OrderID,
+		Provider:          m.Provider,
+		ProviderSessionID: m.ProviderSessionID,
+		ProviderPaymentID: m.ProviderPaymentID,
+		Amount:            m.Amount,
+		Currency:          m.Currency,
+		Status:            m.Status,
+	}, nil
 }
+
+// func (s *Store) PendingOlderThan(ctx context.Context, d time.Duration) ([]*domain.Payment, error) {
+// 	var models []paymentModel
+// 	err := s.db.WithContext(ctx).
+// 		Where("status = ? AND created_at < NOW() - ?::interval", domain.StatusPending, d.String()).
+// 		Find(&models).Error
+// 	if err != nil {
+// 		return nil, err
+// 	}
+// 	payments := make([]*domain.Payment, len(models))
+// 	for i, m := range models {
+// 		payments[i] = &domain.Payment{
+// 			ID:                m.ID,
+// 			OrderID:           m.OrderID,
+// 			Provider:          m.Provider,
+// 			ProviderPaymentID: m.ProviderPaymentID,
+// 			Amount:            m.Amount,
+// 			Currency:          m.Currency,
+// 			Status:            m.Status,
+// 		}
+// 	}
+// 	return payments, nil
+// }
